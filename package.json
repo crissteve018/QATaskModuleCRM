@@ -1,0 +1,30 @@
+{
+  "name": "qa-tasks-web",
+  "version": "1.0.0",
+  "description": "QA Tasks Management - Interactive Web UI",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview",
+    "deploy": "npm run build && npm run package",
+    "deploy:only": "catalyst deploy",
+    "package": "cp plugin-manifest.json dist/ && cd dist && rm -f ../qa-tasks-widget.zip && zip -r ../qa-tasks-widget.zip . && echo '✓ Created qa-tasks-widget.zip - Ready for upload to Catalyst Slate'"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@types/react": "^18.3.30",
+    "@types/react-dom": "^18.3.7",
+    "@vitejs/plugin-react": "^4.7.0",
+    "clsx": "^2.1.1",
+    "date-fns": "^4.4.0",
+    "framer-motion": "^12.40.0",
+    "lucide-react": "^1.17.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "typescript": "^6.0.3",
+    "vite": "^5.4.21"
+  }
+}

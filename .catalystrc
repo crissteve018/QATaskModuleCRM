@@ -1,0 +1,30 @@
+{
+  "defaults": {
+    "project": 1,
+    "env": 1
+  },
+  "actives": {
+    "project": 1,
+    "env": 1
+  },
+  "projects": [
+    {
+      "idx": 1,
+      "id": "44532000000013047",
+      "name": "Trident-QA-Tasks",
+      "domain": {
+        "id": "50042740878",
+        "name": "trident-qa-tasks-60073202098.development"
+      },
+      "timezone": "Asia/Kolkata",
+      "env": [
+        {
+          "idx": 1,
+          "id": "60073202098",
+          "name": "Development",
+          "type": 3
+        }
+      ]
+    }
+  ]
+}

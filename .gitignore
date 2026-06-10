@@ -1,0 +1,9 @@
+node_modules/
+dist/
+qa-tasks-widget.zip
+.DS_Store
+
+# Local tool and editor noise
+.catalyst/
+.vite/
+*.log

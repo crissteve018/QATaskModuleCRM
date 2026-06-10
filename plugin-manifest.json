@@ -1,0 +1,22 @@
+{
+  "service": "CRM",
+  "crmversion": "2.1",
+  "name": "QA Tasks Manager",
+  "description": "QA Tasks Management Widget for Zoho CRM",
+  "config": {
+    "widget": [
+      {
+        "location": "crm.webtab",
+        "widget_type": "page",
+        "name": "QA Tasks Manager",
+        "url": "/index.html",
+        "logo": ""
+      }
+    ],
+    "connectors": []
+  },
+  "components": {
+    "widget": true
+  },
+  "usedSdkVersion": "3.0"
+}
