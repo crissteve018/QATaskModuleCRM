@@ -3,12 +3,12 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
   Search,
   Plus, Filter, Grid3X3, List, Moon, Sun,
-  CheckCircle, Check, BarChart3, RotateCcw, Edit2, Trash2, X
+  CheckCircle, Check, BarChart3, RotateCcw, Edit2, Trash2, X, Columns3, GripHorizontal
 } from 'lucide-react';
 import { QATask, ViewMode, PLATFORMS, MODULES, PRIORITIES, TASK_TYPES, STATUSES, STATUS_LABELS } from './types/QATask';
 import { filterTasks, getStats } from './data/mockData';
 import KanbanBoard, { KanbanGroupBy } from './components/KanbanBoard';
-import TaskList from './components/TaskList';
+import TaskList, { Column, DEFAULT_COLUMNS } from './components/TaskList';
 import TaskModal from './components/TaskModal';
 import TaskDetailModal from './components/TaskDetailModal';
 import StatCard from './components/StatCard';
@@ -55,6 +55,12 @@ function App() {
   const [visibleStats, setVisibleStats] = useState<Set<string>>(new Set(['total', 'inProgress', 'completed', 'highPriority', 'highInProgress', 'highOnHold', 'highOverdue']));
   const [showStatSettings, setShowStatSettings] = useState(false);
   const statSettingsRef = useRef<HTMLDivElement>(null);
+  const [columnOrder, setColumnOrder] = useState<Column[]>(DEFAULT_COLUMNS);
+  const [visibleColumns, setVisibleColumns] = useState<Set<string>>(new Set(DEFAULT_COLUMNS.map(c => c.id)));
+  const [showColumnMenu, setShowColumnMenu] = useState(false);
+  const [draggedColumnId, setDraggedColumnId] = useState<string | null>(null);
+  const [dragOverColumnId, setDragOverColumnId] = useState<string | null>(null);
+  const columnMenuRef = useRef<HTMLDivElement>(null);
   const [showSearchResults, setShowSearchResults] = useState(false);
   const searchContainerRef = useRef<HTMLDivElement>(null);
   const [kanbanGroupBy, setKanbanGroupBy] = useState<KanbanGroupBy>('status');
@@ -83,6 +89,48 @@ function App() {
     setActiveComboFilter(null);
   };
 
+  const toggleColumn = (columnId: string) => {
+    const column = DEFAULT_COLUMNS.find(c => c.id === columnId);
+    if (column?.required) return;
+    setVisibleColumns(prev => {
+      const next = new Set(prev);
+      if (next.has(columnId)) { next.delete(columnId); } else { next.add(columnId); }
+      return next;
+    });
+  };
+
+  const handleColumnDragStart = (e: React.DragEvent, columnId: string) => {
+    setDraggedColumnId(columnId);
+    e.dataTransfer.effectAllowed = 'move';
+  };
+
+  const handleColumnDragOver = (e: React.DragEvent, columnId: string) => {
+    e.preventDefault();
+    if (draggedColumnId && draggedColumnId !== columnId) {
+      setDragOverColumnId(columnId);
+    }
+  };
+
+  const handleColumnDragLeave = () => { setDragOverColumnId(null); };
+
+  const handleColumnDrop = (e: React.DragEvent, targetColumnId: string) => {
+    e.preventDefault();
+    if (!draggedColumnId || draggedColumnId === targetColumnId) {
+      setDraggedColumnId(null); setDragOverColumnId(null); return;
+    }
+    const newOrder = [...columnOrder];
+    const draggedIndex = newOrder.findIndex(c => c.id === draggedColumnId);
+    const targetIndex = newOrder.findIndex(c => c.id === targetColumnId);
+    if (draggedIndex !== -1 && targetIndex !== -1) {
+      const [removed] = newOrder.splice(draggedIndex, 1);
+      newOrder.splice(targetIndex, 0, removed);
+      setColumnOrder(newOrder);
+    }
+    setDraggedColumnId(null); setDragOverColumnId(null);
+  };
+
+  const handleColumnDragEnd = () => { setDraggedColumnId(null); setDragOverColumnId(null); };
+
   // Get unique owners from tasks
   const uniqueOwners = useMemo(() => {
     const owners = new Set<string>();
@@ -100,6 +148,9 @@ function App() {
       }
       if (statSettingsRef.current && !statSettingsRef.current.contains(event.target as Node)) {
         setShowStatSettings(false);
+      }
+      if (columnMenuRef.current && !columnMenuRef.current.contains(event.target as Node)) {
+        setShowColumnMenu(false);
       }
       if (searchContainerRef.current && !searchContainerRef.current.contains(event.target as Node)) {
         setShowSearchResults(false);
@@ -553,44 +604,8 @@ function App() {
             >
               {/* Stats Grid */}
               <div className="stats-section">
-                <div className="section-header" style={{ marginBottom: '12px' }}>
-                  <h2 className="section-title">Tasks Overview</h2>
-                  <div className="filter-settings" ref={statSettingsRef}>
-                    <button 
-                      className="filter-settings-btn"
-                      onClick={() => setShowStatSettings(!showStatSettings)}
-                    >
-                      <BarChart3 size={14} />
-                      Manage Stats
-                    </button>
-                    <AnimatePresence>
-                      {showStatSettings && (
-                        <motion.div 
-                          className="filter-settings-menu"
-                          initial={{ opacity: 0, y: -10 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          exit={{ opacity: 0, y: -10 }}
-                        >
-                          <div className="filter-settings-header">Manage Stats</div>
-                          {STAT_OPTIONS.map(stat => (
-                            <label key={stat.id} className="filter-settings-item">
-                              <input
-                                type="checkbox"
-                                checked={visibleStats.has(stat.id)}
-                                onChange={() => toggleStatVisibility(stat.id)}
-                              />
-                              <span className="filter-settings-checkbox">
-                                {visibleStats.has(stat.id) && <Check size={12} />}
-                              </span>
-                              <span>{stat.label}</span>
-                            </label>
-                          ))}
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
-                  </div>
-                </div>
-                <div className="stats-grid">
+                <div style={{ display: 'flex', alignItems: 'center' }}>
+                  <div className="stats-grid" style={{ flex: 1 }}>
                   {STAT_OPTIONS.filter(stat => visibleStats.has(stat.id)).map(stat => (
                     <StatCard
                       key={stat.id}
@@ -648,6 +663,42 @@ function App() {
                       }
                     />
                   ))}
+                  </div>
+                  {/* Manage Stats inline button */}
+                  <div className="filter-settings" ref={statSettingsRef} style={{ marginLeft: 0, paddingRight: '16px', flexShrink: 0 }}>
+                    <button 
+                      className="filter-settings-btn"
+                      onClick={() => setShowStatSettings(!showStatSettings)}
+                    >
+                      <BarChart3 size={14} />
+                      Manage Stats
+                    </button>
+                    <AnimatePresence>
+                      {showStatSettings && (
+                        <motion.div 
+                          className="filter-settings-menu"
+                          initial={{ opacity: 0, y: -10 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, y: -10 }}
+                        >
+                          <div className="filter-settings-header">Manage Stats</div>
+                          {STAT_OPTIONS.map(stat => (
+                            <label key={stat.id} className="filter-settings-item">
+                              <input
+                                type="checkbox"
+                                checked={visibleStats.has(stat.id)}
+                                onChange={() => toggleStatVisibility(stat.id)}
+                              />
+                              <span className="filter-settings-checkbox">
+                                {visibleStats.has(stat.id) && <Check size={12} />}
+                              </span>
+                              <span>{stat.label}</span>
+                            </label>
+                          ))}
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
                 </div>
               </div>
 
@@ -835,8 +886,62 @@ function App() {
                   onClick={resetFilters}
                 >
                   <RotateCcw size={14} />
-                  Reset
+                  Reset Filters
                 </button>
+
+                {/* Manage Columns (List view only) */}
+                {view === 'list' && (
+                  <div className="column-manager" ref={columnMenuRef}>
+                    <button
+                      className="column-manager-btn"
+                      onClick={() => setShowColumnMenu(!showColumnMenu)}
+                    >
+                      <Columns3 size={14} />
+                      Manage Columns
+                    </button>
+                    <AnimatePresence>
+                      {showColumnMenu && (
+                        <motion.div
+                          className="column-menu"
+                          initial={{ opacity: 0, y: -10 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, y: -10 }}
+                        >
+                          <div className="column-menu-header">Drag to reorder columns</div>
+                          {columnOrder.map(column => (
+                            <div
+                              key={column.id}
+                              draggable
+                              onDragStart={(e) => handleColumnDragStart(e, column.id)}
+                              onDragOver={(e) => handleColumnDragOver(e, column.id)}
+                              onDragLeave={handleColumnDragLeave}
+                              onDrop={(e) => handleColumnDrop(e, column.id)}
+                              onDragEnd={handleColumnDragEnd}
+                              className={`column-menu-item ${column.required ? 'disabled' : ''} ${draggedColumnId === column.id ? 'dragging' : ''} ${dragOverColumnId === column.id ? 'drag-over' : ''}`}
+                            >
+                              <span className="column-drag-handle">
+                                <GripHorizontal size={14} />
+                              </span>
+                              <label style={{ display: 'flex', alignItems: 'center', gap: '10px', flex: 1, cursor: 'pointer' }}>
+                                <input
+                                  type="checkbox"
+                                  checked={visibleColumns.has(column.id)}
+                                  onChange={() => toggleColumn(column.id)}
+                                  disabled={column.required}
+                                />
+                                <span className="column-checkbox">
+                                  {visibleColumns.has(column.id) && <Check size={12} />}
+                                </span>
+                                <span>{column.label}</span>
+                              </label>
+                              {column.required && <span className="required-tag">Required</span>}
+                            </div>
+                          ))}
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
+                )}
               </div>
               </div>
 
@@ -923,6 +1028,8 @@ function App() {
                       onTaskClick={handleTaskClick}
                       selectedTasks={selectedTasks}
                       onSelectionChange={setSelectedTasks}
+                      columnOrder={columnOrder}
+                      visibleColumns={visibleColumns}
                     />
                   </motion.div>
                 )}
